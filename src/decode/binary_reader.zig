@@ -18,14 +18,14 @@ pub const BinaryReader = struct {
 
     pub fn peek(self: Self) error{UnexpectedEndOfBuffer}!u8 {
         if (self.eof())
-            return Error.UnexpectedEndOfBuffer;
+            return error.UnexpectedEndOfBuffer;
 
         return self.buffer[self.position];
     }
 
     fn ensureHasBytes(self: Self, len: usize) error{UnexpectedEndOfBuffer}!void {
         if (self.position + len > self.buffer.len)
-            return Error.UnexpectedEndOfBuffer;
+            return error.UnexpectedEndOfBuffer;
     }
 
     pub fn readBytes(self: *Self, size: usize) error{UnexpectedEndOfBuffer}![]const u8 {
@@ -131,10 +131,10 @@ inline fn checkIntegerTooLarge(comptime NumType: type, byte: u8) (error{IntegerR
     };
 
     if (byte & 0x80 > 0)
-        return Error.IntegerRepresentationTooLong;
+        return error.IntegerRepresentationTooLong;
 
     if (too_large)
-        return Error.IntegerTooLarge;
+        return error.IntegerTooLarge;
 }
 
 test BinaryReader {

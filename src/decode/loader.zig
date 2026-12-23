@@ -45,7 +45,7 @@ pub const ModuleLoader = struct {
 
         var tags: []const types.Tag = &.{};
 
-        var sections: [14]bool = .{false} ** 14;
+        var sections: [14]bool = @splat(false);
         var last_section_id: u8 = 0;
         while (!self.reader.eof()) {
             const maybe_sec = try self.section(&tags);
@@ -577,7 +577,7 @@ pub const ModuleLoader = struct {
     fn valueType(self: *Self) Error!types.ValueType {
         const byte = try self.reader.readU8();
         return utils.valueTypeFromNum(byte) orelse {
-            std.debug.dumpCurrentStackTrace(null);
+            std.debug.dumpCurrentStackTrace(.{});
             std.debug.print("MalformedValueType=[{}]\n", .{byte});
             return Error.MalformedValueType;
         };

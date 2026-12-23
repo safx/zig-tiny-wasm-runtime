@@ -20,7 +20,7 @@ pub const ValidationType = enum(u8) {
         return @intFromEnum(v);
     }
 
-    pub fn format(self: @This(), writer: *std.io.Writer) std.io.Writer.Error!void {
+    pub fn format(self: @This(), writer: *std.Io.Writer) std.Io.Writer.Error!void {
         try writer.print("{s}", .{@tagName(self)});
     }
 };
@@ -55,7 +55,7 @@ pub const TypeStack = struct {
 
     pub fn pop(self: *Self) error{TypeMismatch}!ValidationType {
         if (self.isEmpty())
-            return Error.TypeMismatch;
+            return error.TypeMismatch;
         return self.array.pop().?;
     }
 
@@ -80,7 +80,7 @@ pub const TypeStack = struct {
 
         const popped = try self.pop();
         if (popped != .any and popped != expected_validate_type)
-            return Error.TypeMismatch;
+            return error.TypeMismatch;
     }
 
     pub fn popWithCheckingValueType(self: *Self, expected_value_type: ValueType) error{TypeMismatch}!void {

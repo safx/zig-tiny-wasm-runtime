@@ -1,6 +1,6 @@
 const std = @import("std");
 const core = @import("wasm-core");
-const CallStackExhausted = @import("./errors.zig").Error.CallStackExhausted;
+const CallStackExhausted = error.CallStackExhausted;
 const Error = error{CallStackExhausted};
 pub const ModuleInst = @import("./module_instance.zig").ModuleInst;
 
@@ -338,7 +338,7 @@ pub const Value = union(core.types.ValueType) {
         };
     }
 
-    pub fn format(self: @This(), writer: *std.io.Writer) std.io.Writer.Error!void {
+    pub fn format(self: @This(), writer: *std.Io.Writer) std.Io.Writer.Error!void {
         switch (self) {
             .i32 => |val| try writer.print("{d}_i32", .{val}),
             .i64 => |val| try writer.print("{d}_i64", .{val}),
@@ -386,7 +386,7 @@ pub const RefValue = union(enum) {
         };
     }
 
-    pub fn format(self: @This(), writer: *std.io.Writer) std.io.Writer.Error!void {
+    pub fn format(self: @This(), writer: *std.Io.Writer) std.Io.Writer.Error!void {
         switch (self) {
             .func_ref => |val| if (val) |v| try writer.print("{d}_ref", .{v}) else try writer.print("null_ref", .{}),
             .extern_ref => |val| if (val) |v| try writer.print("{d}_extref", .{v}) else try writer.print("null_extref", .{}),
@@ -406,7 +406,7 @@ pub const Label = struct {
     arity: u32,
     type: LabelType,
 
-    pub fn format(self: @This(), writer: *std.io.Writer) std.io.Writer.Error!void {
+    pub fn format(self: @This(), writer: *std.Io.Writer) std.Io.Writer.Error!void {
         try writer.print("{f} (arity = {d})", .{ self.type, self.arity });
     }
 };
@@ -430,7 +430,7 @@ pub const LabelType = union(enum) {
     loop: core.types.InstructionAddr,
     try_table: TryTableLabel,
 
-    pub fn format(self: @This(), writer: *std.io.Writer) std.io.Writer.Error!void {
+    pub fn format(self: @This(), writer: *std.Io.Writer) std.Io.Writer.Error!void {
         switch (self) {
             .try_table => |tt| try writer.print("try_table ({d})", .{tt.end_addr}),
             inline else => |addr| if (@TypeOf(addr) == void) {

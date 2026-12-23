@@ -52,21 +52,21 @@ pub const SpecTestRunner = struct {
         return try self.engine.loadModule(module, "spectest");
     }
 
-    pub fn execFromFile(self: *Self, file_name: []const u8) !void {
+    pub fn execFromFile(self: *Self, io: std.Io, file_name: []const u8) !void {
         if (std.mem.endsWith(u8, file_name, ".wast") or std.mem.endsWith(u8, file_name, ".wat")) {
-            const commands = try wast_reader.readWastFromFile(file_name, self.allocator);
+            const commands = try wast_reader.readWastFromFile(io, file_name, self.allocator);
             defer wast_reader.freeCommands(commands, self.allocator);
-            try self.execCommands(commands);
+            try self.execCommands(io, commands);
         } else {
-            const file = try std.fs.cwd().openFile(file_name, .{ .mode = .read_only });
-            defer file.close();
-            const commands = try json_reader.readJsonFromFile(file, self.allocator);
+            const file = try std.Io.Dir.cwd().openFile(io, file_name, .{ .mode = .read_only });
+            defer file.close(io);
+            const commands = try json_reader.readJsonFromFile(io, file, self.allocator);
             defer self.freeCommands(commands);
-            try self.execCommands(commands);
+            try self.execCommands(io, commands);
         }
     }
 
-    fn execCommands(self: *Self, commands: []const spec_types.command.Command) !void {
+    fn execCommands(self: *Self, io: std.Io, commands: []const spec_types.command.Command) !void {
         var registered_modules = std.StringHashMap(*runtime.types.ModuleInst).init(self.allocator);
         defer registered_modules.deinit();
 
@@ -87,7 +87,7 @@ pub const SpecTestRunner = struct {
 
         for (commands) |cmd| {
             if (self.verbose_level >= 2) {
-                self.debugPrint("-" ** 75 ++ "\n", .{});
+                self.debugPrint(&(@as([75]u8, @splat('-')) ++ "\n".*), .{});
                 self.debugPrint("{f}\n", .{cmd});
             }
 
@@ -162,7 +162,7 @@ pub const SpecTestRunner = struct {
                                 };
                                 self.printModuleSummary(module, arg.name);
                             } else if (arg.file_name.len > 0) {
-                                current_module = self.engine.loadModuleFromPath(arg.file_name, arg.name) catch |err| {
+                                current_module = self.engine.loadModuleFromPath(io, arg.file_name, arg.name) catch |err| {
                                     if (self.verbose_level >= 1) {
                                         self.debugPrint("✗ Failed to load module from path: {}\n", .{err});
                                     }

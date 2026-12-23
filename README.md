@@ -5,7 +5,7 @@ This project is intended for personal understanding of the WebAssembly specifica
 
 ## Requirements
 
-- Zig 0.15.2
+- Zig 0.17.1
 - Python 3.x (for test runner)
 - Git (for fetching test suite)
 

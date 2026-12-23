@@ -28,19 +28,17 @@ pub fn build(b: *std.Build) void {
                 .root_source_file = b.path("src/main.zig"),
                 .target = target,
                 .optimize = optimize,
+                .link_libc = true,
             }),
         });
         inline for (modules) |info| {
             exe.root_module.addImport(info.name, info.module);
         }
-        exe.linkLibC();
         b.installArtifact(exe);
 
         const run_cmd = b.addRunArtifact(exe);
         run_cmd.step.dependOn(b.getInstallStep());
-        if (b.args) |args| {
-            run_cmd.addArgs(args);
-        }
+        run_cmd.addPassthruArgs();
 
         const run_step = b.step("run", "Run the app");
         run_step.dependOn(&run_cmd.step);
@@ -54,19 +52,17 @@ pub fn build(b: *std.Build) void {
                 .root_source_file = b.path("src/spec_test.zig"),
                 .target = target,
                 .optimize = optimize,
+                .link_libc = true,
             }),
         });
         inline for (spectest_modules) |info| {
             exe.root_module.addImport(info.name, info.module);
         }
-        exe.linkLibC();
         b.installArtifact(exe);
 
         const run_cmd = b.addRunArtifact(exe);
         run_cmd.step.dependOn(b.getInstallStep());
-        if (b.args) |args| {
-            run_cmd.addArgs(args);
-        }
+        run_cmd.addPassthruArgs();
 
         const run_step = b.step("spec_test", "Run the wasm spec tests");
         run_step.dependOn(&run_cmd.step);
@@ -89,13 +85,13 @@ pub fn build(b: *std.Build) void {
                     .root_source_file = b.path(info.path),
                     .target = target,
                     .optimize = optimize,
+                    .link_libc = true,
                 }),
             });
 
             inline for (all_modules) |i| {
                 unit_test.root_module.addImport(i.name, i.module);
             }
-            unit_test.linkLibC();
 
             const run_unit_test = b.addRunArtifact(unit_test);
             test_step.dependOn(&run_unit_test.step);
@@ -111,14 +107,9 @@ const ModuleInfo = struct {
     path: []const u8,
 
     pub fn init(b: *std.Build, name: []const u8, path: []const u8, dependencies: []const ModuleInfo) ModuleInfo {
-        var gpa = std.heap.GeneralPurposeAllocator(.{}){};
-        const allcator = gpa.allocator();
-        defer _ = gpa.deinit();
-
-        const imports = allcator.alloc(std.Build.Module.Import, dependencies.len) catch {
+        const imports = b.allocator.alloc(std.Build.Module.Import, dependencies.len) catch {
             std.debug.panic("allocation failed", .{});
         };
-        defer _ = allcator.free(imports);
         for (dependencies, 0..) |d, i| {
             imports[i] = .{
                 .name = d.name,
