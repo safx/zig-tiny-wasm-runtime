@@ -52,13 +52,11 @@ pub const Engine = struct {
         return null;
     }
 
-    pub fn loadModuleFromPath(self: *Self, file_name: []const u8, module_name: ?[]const u8) !*ModuleInst {
+    pub fn loadModuleFromPath(self: *Self, io: std.Io, file_name: []const u8, module_name: ?[]const u8) !*ModuleInst {
         const decode = @import("wasm-decode");
         var loader = decode.Loader.new(self.allocator);
 
-        const file = try std.fs.cwd().openFile(file_name, .{ .mode = .read_only });
-        defer file.close();
-        const data = try file.readToEndAlloc(self.allocator, 10_000_000);
+        const data = try std.Io.Dir.cwd().readFileAlloc(io, file_name, self.allocator, .limited(10_000_000));
         defer self.allocator.free(data);
         const module = try loader.parseAll(data);
         defer module.deinit();

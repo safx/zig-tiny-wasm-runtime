@@ -11,8 +11,12 @@ const ExternAddr = spec_types.command.ExternAddr;
 const FuncAddr = spec_types.command.FuncAddr;
 const FloatType = spec_types.command.FloatType;
 
-pub fn readJsonFromFile(file: std.fs.File, allocator: std.mem.Allocator) ![]const Command {
-    const buffer = try file.readToEndAlloc(allocator, 10_000_000);
+pub fn readJsonFromFile(io: std.Io, file: std.Io.File, allocator: std.mem.Allocator) ![]const Command {
+    var file_reader = file.reader(io, &.{});
+    const buffer = file_reader.interface.allocRemaining(allocator, .limited(10_000_000)) catch |err| switch (err) {
+        error.ReadFailed => return file_reader.err.?,
+        else => |e| return e,
+    };
     defer allocator.free(buffer);
 
     const parsed = try std.json.parseFromSlice(std.json.Value, allocator, buffer, .{});

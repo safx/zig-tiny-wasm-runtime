@@ -1,9 +1,11 @@
 const std = @import("std");
 const TextDecodeError = @import("lexer.zig").TextDecodeError;
 
-const libc = @cImport({
-    @cInclude("stdlib.h");
-});
+/// C library float parsers (from <stdlib.h>), used for correct IEEE 754 rounding.
+const libc = struct {
+    extern "c" fn strtof(nptr: [*:0]const u8, endptr: ?*[*:0]u8) f32;
+    extern "c" fn strtod(nptr: [*:0]const u8, endptr: ?*[*:0]u8) f64;
+};
 
 /// Helper function to remove underscores from numeric literals
 /// WASM allows underscores in numeric literals (e.g., 1_000_000)
@@ -90,7 +92,7 @@ pub fn parseFloat(comptime T: type, input: []const u8) !T {
         
         // Use C library for correct IEEE 754 rounding
         var c_buffer: [512]u8 = undefined;
-        const c_str = try std.fmt.bufPrintZ(&c_buffer, "{s}", .{clean});
+        const c_str = try std.mem.printSentinel(&c_buffer, "{s}", .{clean}, 0);
         
         if (T == f32) {
             const result = libc.strtof(c_str.ptr, null);
@@ -123,10 +125,7 @@ pub fn parseInteger(comptime T: type, input: []const u8) !T {
                     return try std.fmt.parseInt(T, clean, 0);
                 } else {
                     // Parse as unsigned and bitcast (WebAssembly pattern)
-                    const UnsignedT = @Type(.{ .int = .{
-                        .signedness = .unsigned,
-                        .bits = info.bits,
-                    } });
+                    const UnsignedT = @Int(.unsigned, info.bits);
                     const unsigned_value = try std.fmt.parseInt(UnsignedT, clean, 0);
                     return @bitCast(unsigned_value);
                 }

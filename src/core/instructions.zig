@@ -57,7 +57,7 @@ pub const Instruction = union(enum) {
         value_type: ValueType,
         type_index: TypeIdx,
 
-        pub fn format(self: @This(), writer: *std.io.Writer) std.io.Writer.Error!void {
+        pub fn format(self: @This(), writer: *std.Io.Writer) std.Io.Writer.Error!void {
             switch (self) {
                 inline else => |val| if (@TypeOf(val) == void) {
                     try writer.print("{s}", .{@tagName(self)});
@@ -617,7 +617,7 @@ pub const Instruction = union(enum) {
     i32x4_relaxed_dot_i8x16_i7x16_add_s,
     f32x4_relaxed_dot_bf16x8_add_f32x4,
 
-    pub fn format(self: @This(), writer: *std.io.Writer) std.io.Writer.Error!void {
+    pub fn format(self: @This(), writer: *std.Io.Writer) std.Io.Writer.Error!void {
         switch (self) {
             inline else => |val| if (@TypeOf(val) == void) {
                 try writer.print("{s}", .{@tagName(self)});

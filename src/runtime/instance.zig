@@ -1491,7 +1491,7 @@ pub const Instance = struct {
             @intCast(self.stack.pop().value.asU32());
 
         if (i >= tab.elem.len)
-            return Error.OutOfBoundsTableAccess;
+            return error.OutOfBoundsTableAccess;
 
         const val = tab.elem[i];
         try self.stack.push(.{ .value = Value.fromRefValue(val) });
@@ -1510,7 +1510,7 @@ pub const Instance = struct {
             @intCast(self.stack.pop().value.asU32());
 
         if (i >= tab.elem.len)
-            return Error.OutOfBoundsTableAccess;
+            return error.OutOfBoundsTableAccess;
 
         tab.elem[i] = RefValue.fromValue(val);
     }
@@ -1606,7 +1606,7 @@ pub const Instance = struct {
 
         const i_plus_n, const overflow = @addWithOverflow(i, n);
         if (overflow == 1 or i_plus_n > tab.elem.len)
-            return Error.OutOfBoundsTableAccess;
+            return error.OutOfBoundsTableAccess;
 
         while (n > 0) {
             tab.elem[i] = RefValue.fromValue(val);
@@ -1789,7 +1789,8 @@ pub const Instance = struct {
         const len = 128 / @bitSizeOf(N);
         const V = @Vector(len, N);
 
-        var v = self.stack.pop().value.asVec(V);
+        // An array (not a vector) so that the lane can be indexed with a runtime-known index.
+        var v: [len]N = self.stack.pop().value.asVec(V);
 
         const m = try self.getMemoryAndEffectiveAddress(mem_arg.mem_idx, mem_arg.offset, @sizeOf(N));
         v[mem_arg.lane_idx] = decode.safeNumCast(N, m.mem.data[m.start..m.end]);
@@ -1799,9 +1800,9 @@ pub const Instance = struct {
     /// https://webassembly.github.io/spec/core/exec/instructions.html#t-mathsf-xref-syntax-instructions-syntax-instr-memory-mathsf-store-xref-syntax-instructions-syntax-memarg-mathit-memarg-and-t-mathsf-xref-syntax-instructions-syntax-instr-memory-mathsf-store-n-xref-syntax-instructions-syntax-memarg-mathit-memarg
     inline fn opStore(self: *Self, comptime T: type, comptime bit_size: u32, mem_arg: Instruction.MemArg) error{OutOfBoundsMemoryAccess}!void {
         // change to integer type of same size to operate bit shift
-        const IntType = std.meta.Int(.unsigned, @bitSizeOf(T));
+        const IntType = @Int(.unsigned, @bitSizeOf(T));
         const ci: IntType = @bitCast(self.stack.pop().value.as(T));
-        const DestType = std.meta.Int(.unsigned, bit_size);
+        const DestType = @Int(.unsigned, bit_size);
         const c: DestType = @truncate(ci);
         const byte_size = bit_size / 8;
 
@@ -1812,7 +1813,8 @@ pub const Instance = struct {
     /// https://webassembly.github.io/spec/core/exec/instructions.html#xref-syntax-types-syntax-valtype-mathsf-v128-mathsf-xref-syntax-instructions-syntax-instr-memory-mathsf-store-n-mathsf-lane-xref-syntax-instructions-syntax-memarg-mathit-memarg-x
     inline fn opV128StoreLane(self: *Self, comptime N: type, mem_arg: Instruction.MemArgWithLaneIdx) Error!void {
         const len = 128 / @bitSizeOf(N);
-        const v = self.stack.pop().value.asVec(@Vector(len, N));
+        // An array (not a vector) so that the lane can be indexed with a runtime-known index.
+        const v: [len]N = self.stack.pop().value.asVec(@Vector(len, N));
         const byte_size = @sizeOf(N);
 
         const m = try self.getMemoryAndEffectiveAddress(mem_arg.mem_idx, mem_arg.offset, byte_size);
@@ -1832,11 +1834,11 @@ pub const Instance = struct {
 
         const ea_start = base +% offset;
         if (ea_start < base or ea_start < offset or ea_start > mem.data.len)
-            return Error.OutOfBoundsMemoryAccess;
+            return error.OutOfBoundsMemoryAccess;
 
         const ea_end = ea_start +% @as(u64, size);
         if (ea_end < ea_start or ea_end > mem.data.len)
-            return Error.OutOfBoundsMemoryAccess;
+            return error.OutOfBoundsMemoryAccess;
 
         return .{ .mem = mem, .start = @intCast(ea_start), .end = @intCast(ea_end) };
     }
@@ -2146,7 +2148,7 @@ pub const Instance = struct {
     /// Relaxed SIMD: laneselect (bitwise select per lane)
     inline fn vRelaxedLaneselect(self: *Self, comptime T: type) Error!void {
         const C = std.meta.Child(T);
-        const IntT = @Vector(@typeInfo(T).vector.len, std.meta.Int(.unsigned, @bitSizeOf(C)));
+        const IntT = @Vector(@typeInfo(T).vector.len, @Int(.unsigned, @bitSizeOf(C)));
         const c = self.stack.pop().value.asVec(T);
         const b = self.stack.pop().value.asVec(T);
         const a = self.stack.pop().value.asVec(T);
@@ -2234,7 +2236,8 @@ pub const Instance = struct {
     inline fn swizzle(self: *Self) Error!void {
         const Vec = @Vector(16, u8);
         const c2 = self.stack.pop().value.asVec(Vec);
-        const c1 = self.stack.pop().value.asVec(Vec);
+        // An array (not a vector) so that lanes can be indexed with runtime-known indices.
+        const c1: [16]u8 = self.stack.pop().value.asVec(Vec);
 
         var result: Vec = undefined;
         inline for (0..16) |i| {
@@ -2247,8 +2250,9 @@ pub const Instance = struct {
     /// https://webassembly.github.io/spec/core/exec/instructions.html#mathsf-i8x16-xref-syntax-instructions-syntax-instr-vec-mathsf-shuffle-x-ast
     inline fn shuffle(self: *Self, lane_idxs: [16]u8) Error!void {
         const Vec = @Vector(16, u8);
-        const c2 = self.stack.pop().value.asVec(Vec);
-        const c1 = self.stack.pop().value.asVec(Vec);
+        // Arrays (not vectors) so that lanes can be indexed with runtime-known indices.
+        const c2: [16]u8 = self.stack.pop().value.asVec(Vec);
+        const c1: [16]u8 = self.stack.pop().value.asVec(Vec);
 
         var result: @Vector(16, u8) = undefined;
         inline for (0..16) |i| {
@@ -2272,7 +2276,8 @@ pub const Instance = struct {
     inline fn extractLane(self: *Self, comptime R: type, comptime T: type, lane_idx: u8) Error!void {
         const t_len = @typeInfo(T).vector.len;
         assert(lane_idx < t_len);
-        const c1 = self.stack.pop().value.asVec(T);
+        // An array (not a vector) so that the lane can be indexed with a runtime-known index.
+        const c1: [t_len]std.meta.Child(T) = self.stack.pop().value.asVec(T);
         const c2 = c1[lane_idx];
         try self.stack.pushValueAs(R, c2);
     }
@@ -2285,7 +2290,8 @@ pub const Instance = struct {
         const C = std.meta.Child(T);
         const val: C = if (R == f32 or R == f64) c2 else @intCast(c2 & std.math.maxInt(C));
 
-        var c1 = self.stack.pop().value.asVec(T);
+        // An array (not a vector) so that the lane can be indexed with a runtime-known index.
+        var c1: [t_len]C = self.stack.pop().value.asVec(T);
         c1[lane_idx] = val;
         try self.stack.pushValueAs(T, c1);
     }
@@ -2298,7 +2304,7 @@ pub const Instance = struct {
         const lhs = self.stack.pop().value.asVec(T);
 
         const vec_len = @typeInfo(T).vector.len;
-        const I = std.meta.Int(.unsigned, @bitSizeOf(std.meta.Child(T)));
+        const I = @Int(.unsigned, @bitSizeOf(std.meta.Child(T)));
         const R = @Vector(vec_len, I);
         var result: R = undefined;
         inline for (0..vec_len) |i| {
@@ -2555,7 +2561,7 @@ const FlowControl = union(enum) {
         }
     }
 
-    pub fn format(self: @This(), writer: *std.io.Writer) std.io.Writer.Error!void {
+    pub fn format(self: @This(), writer: *std.Io.Writer) std.Io.Writer.Error!void {
         switch (self) {
             inline else => |val| if (@TypeOf(val) == void) {
                 try writer.print("{s}", .{@tagName(self)});
@@ -2810,14 +2816,14 @@ fn opIntShrU(comptime T: type, lhs: T, rhs: T) Error!T {
 }
 
 fn opIntRotl(comptime T: type, lhs: T, rhs: T) Error!T {
-    const UnsignedType = std.meta.Int(.unsigned, @bitSizeOf(T));
+    const UnsignedType = @Int(.unsigned, @bitSizeOf(T));
     const num: UnsignedType = @bitCast(lhs);
     const res = std.math.rotl(UnsignedType, num, rhs);
     return @bitCast(res);
 }
 
 fn opIntRotr(comptime T: type, lhs: T, rhs: T) Error!T {
-    const UnsignedType = std.meta.Int(.unsigned, @bitSizeOf(T));
+    const UnsignedType = @Int(.unsigned, @bitSizeOf(T));
     const num: UnsignedType = @bitCast(lhs);
     const res = std.math.rotr(UnsignedType, num, rhs);
     return @bitCast(res);
@@ -3092,6 +3098,7 @@ test opFloatNearest {
 test "Relaxed SIMD: i8x16.relaxed_swizzle" {
     const allocator = std.testing.allocator;
     var instance = Instance.new(allocator, false);
+    defer instance.stack.array.deinit(allocator);
 
     // Push test vectors
     const v1: @Vector(16, u8) = .{ 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25 };
@@ -3111,6 +3118,7 @@ test "Relaxed SIMD: i8x16.relaxed_swizzle" {
 test "Relaxed SIMD: f32x4.relaxed_madd" {
     const allocator = std.testing.allocator;
     var instance = Instance.new(allocator, false);
+    defer instance.stack.array.deinit(allocator);
 
     const a: @Vector(4, f32) = .{ 2.0, 3.0, 4.0, 5.0 };
     const b: @Vector(4, f32) = .{ 10.0, 20.0, 30.0, 40.0 };
@@ -3131,6 +3139,7 @@ test "Relaxed SIMD: f32x4.relaxed_madd" {
 test "Relaxed SIMD: f32x4.relaxed_nmadd" {
     const allocator = std.testing.allocator;
     var instance = Instance.new(allocator, false);
+    defer instance.stack.array.deinit(allocator);
 
     const a: @Vector(4, f32) = .{ 2.0, 3.0, 4.0, 5.0 };
     const b: @Vector(4, f32) = .{ 10.0, 20.0, 30.0, 40.0 };
@@ -3151,6 +3160,7 @@ test "Relaxed SIMD: f32x4.relaxed_nmadd" {
 test "Relaxed SIMD: i32x4.relaxed_laneselect" {
     const allocator = std.testing.allocator;
     var instance = Instance.new(allocator, false);
+    defer instance.stack.array.deinit(allocator);
 
     const a: @Vector(4, u32) = .{ 0xAAAAAAAA, 0xBBBBBBBB, 0xCCCCCCCC, 0xDDDDDDDD };
     const b: @Vector(4, u32) = .{ 0x11111111, 0x22222222, 0x33333333, 0x44444444 };
@@ -3171,6 +3181,7 @@ test "Relaxed SIMD: i32x4.relaxed_laneselect" {
 test "Relaxed SIMD: i16x8.relaxed_q15mulr_s" {
     const allocator = std.testing.allocator;
     var instance = Instance.new(allocator, false);
+    defer instance.stack.array.deinit(allocator);
 
     const a: @Vector(8, i16) = .{ 16384, 8192, 4096, 2048, 1024, 512, 256, 128 };
     const b: @Vector(8, i16) = .{ 16384, 16384, 16384, 16384, 16384, 16384, 16384, 16384 };
@@ -3188,6 +3199,7 @@ test "Relaxed SIMD: i16x8.relaxed_q15mulr_s" {
 test "Relaxed SIMD: i16x8.relaxed_dot_i8x16_i7x16_s" {
     const allocator = std.testing.allocator;
     var instance = Instance.new(allocator, false);
+    defer instance.stack.array.deinit(allocator);
 
     const a: @Vector(16, i8) = .{ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
     const b: @Vector(16, i8) = .{ 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 };
@@ -3206,6 +3218,7 @@ test "Relaxed SIMD: i16x8.relaxed_dot_i8x16_i7x16_s" {
 test "Relaxed SIMD: i32x4.relaxed_trunc_f32x4_s" {
     const allocator = std.testing.allocator;
     var instance = Instance.new(allocator, false);
+    defer instance.stack.array.deinit(allocator);
 
     const v: @Vector(4, f32) = .{ 1.5, -2.7, 100.9, -200.1 };
     try instance.stack.pushValueAs(@Vector(4, f32), v);

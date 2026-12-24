@@ -938,7 +938,7 @@ inline fn exp2(n: u32) error{NegativeNumberAlignment}!u32 {
     return if (n < 32)
         @as(u32, 1) << @intCast(n)
     else
-        Error.NegativeNumberAlignment;
+        error.NegativeNumberAlignment;
 }
 
 inline fn opLoad(comptime T: type, comptime N: type, mem_arg: Instruction.MemArg, type_stack: *TypeStack, c: Context) Error!void {

@@ -31,22 +31,22 @@ pub const ModuleBuilder = struct {
     pub fn init(allocator: std.mem.Allocator) ModuleBuilder {
         return ModuleBuilder{
             .allocator = allocator,
-            .types = std.ArrayList(wasm_core.types.FuncType){},
-            .funcs = std.ArrayList(wasm_core.types.Func){},
-            .tables = std.ArrayList(wasm_core.types.TableType){},
-            .memories = std.ArrayList(wasm_core.types.MemoryType){},
-            .globals = std.ArrayList(wasm_core.types.Global){},
-            .elements = std.ArrayList(wasm_core.types.Element){},
-            .datas = std.ArrayList(wasm_core.types.Data){},
+            .types = .empty,
+            .funcs = .empty,
+            .tables = .empty,
+            .memories = .empty,
+            .globals = .empty,
+            .elements = .empty,
+            .datas = .empty,
             .start = null,
-            .imports = std.ArrayList(wasm_core.types.Import){},
-            .exports = std.ArrayList(wasm_core.types.Export){},
+            .imports = .empty,
+            .exports = .empty,
             .func_names = std.StringHashMap(u32).init(allocator),
             .memory_names = std.StringHashMap(u32).init(allocator),
             .type_names = std.StringHashMap(u32).init(allocator),
             .global_names = std.StringHashMap(u32).init(allocator),
             .table_names = std.StringHashMap(u32).init(allocator),
-            .tags = std.ArrayList(wasm_core.types.Tag){},
+            .tags = .empty,
             .tag_names = std.StringHashMap(u32).init(allocator),
         };
     }
@@ -200,7 +200,7 @@ pub const Parser = struct {
             .allocator = allocator,
             .input = input,
             .local_names = std.StringHashMap(u32).init(allocator),
-            .label_stack = std.ArrayList(?[]const u8){},
+            .label_stack = .empty,
             .builder = builder,
         };
     }
@@ -239,17 +239,17 @@ pub const Parser = struct {
         const saved_token = self.current_token;
         const saved_line = self.lexer.line;
 
-        var type_entries = std.ArrayList(PreScanEntry){};
+        var type_entries: std.ArrayList(PreScanEntry) = .empty;
         defer type_entries.deinit(self.allocator);
-        var func_entries = std.ArrayList(PreScanEntry){};
+        var func_entries: std.ArrayList(PreScanEntry) = .empty;
         defer func_entries.deinit(self.allocator);
-        var table_entries = std.ArrayList(PreScanEntry){};
+        var table_entries: std.ArrayList(PreScanEntry) = .empty;
         defer table_entries.deinit(self.allocator);
-        var memory_entries = std.ArrayList(PreScanEntry){};
+        var memory_entries: std.ArrayList(PreScanEntry) = .empty;
         defer memory_entries.deinit(self.allocator);
-        var global_entries = std.ArrayList(PreScanEntry){};
+        var global_entries: std.ArrayList(PreScanEntry) = .empty;
         defer global_entries.deinit(self.allocator);
-        var tag_entries = std.ArrayList(PreScanEntry){};
+        var tag_entries: std.ArrayList(PreScanEntry) = .empty;
         defer tag_entries.deinit(self.allocator);
 
         // Scan all top-level fields: (field_name ...)
@@ -802,7 +802,7 @@ pub const Parser = struct {
         }
 
         // Parse function references
-        var init_list = std.ArrayList(wasm_core.types.InitExpression){};
+        var init_list: std.ArrayList(wasm_core.types.InitExpression) = .empty;
         defer init_list.deinit(self.allocator);
 
         while (self.current_token != .right_paren and self.current_token != .eof) {
@@ -920,9 +920,9 @@ pub const Parser = struct {
         }
         try self.advance();
 
-        var params: std.ArrayList(wasm_core.types.ValueType) = .{};
+        var params: std.ArrayList(wasm_core.types.ValueType) = .empty;
         defer params.deinit(self.allocator);
-        var results: std.ArrayList(wasm_core.types.ValueType) = .{};
+        var results: std.ArrayList(wasm_core.types.ValueType) = .empty;
         defer results.deinit(self.allocator);
 
         // Parse (param ...) and (result ...)
@@ -1248,7 +1248,7 @@ pub const Parser = struct {
         }
 
         // Parse (param ...) to build func type with empty results
-        var param_types = std.ArrayList(wasm_core.types.ValueType){};
+        var param_types: std.ArrayList(wasm_core.types.ValueType) = .empty;
         defer param_types.deinit(self.allocator);
         while (self.current_token == .left_paren) {
             const saved_pos = self.lexer.pos;
@@ -1370,9 +1370,9 @@ pub const Parser = struct {
                 }
             } else {
                 // No explicit type — parse param/result to determine function type
-                var import_params: std.ArrayList(wasm_core.types.ValueType) = .{};
+                var import_params: std.ArrayList(wasm_core.types.ValueType) = .empty;
                 defer import_params.deinit(self.allocator);
-                var import_results: std.ArrayList(wasm_core.types.ValueType) = .{};
+                var import_results: std.ArrayList(wasm_core.types.ValueType) = .empty;
                 defer import_results.deinit(self.allocator);
 
                 while (self.current_token == .left_paren) {
@@ -1870,7 +1870,7 @@ pub const Parser = struct {
                 try self.advance();
 
                 // Parse element initializers
-                var init_list = std.ArrayList(wasm_core.types.InitExpression){};
+                var init_list: std.ArrayList(wasm_core.types.InitExpression) = .empty;
                 defer init_list.deinit(self.allocator);
 
                 while (self.current_token != .right_paren and self.current_token != .eof) {
@@ -2262,7 +2262,7 @@ pub const Parser = struct {
                 try self.advance(); // consume 'data'
 
                 // Parse data strings
-                var data_list: std.ArrayList(u8) = .{};
+                var data_list: std.ArrayList(u8) = .empty;
                 defer data_list.deinit(self.allocator);
                 while (self.current_token == .string) {
                     const unescaped = try self.unescapeString(self.current_token.string);
@@ -2438,7 +2438,7 @@ pub const Parser = struct {
         }
 
         // Parse data strings (can be multiple)
-        var data_list: std.ArrayList(u8) = .{};
+        var data_list: std.ArrayList(u8) = .empty;
         defer data_list.deinit(self.allocator);
 
         while (self.current_token == .string) {
@@ -2460,7 +2460,7 @@ pub const Parser = struct {
     }
 
     fn unescapeString(self: *Parser, input: []const u8) ![]const u8 {
-        var result: std.ArrayList(u8) = .{};
+        var result: std.ArrayList(u8) = .empty;
         var i: usize = 0;
         while (i < input.len) : (i += 1) {
             if (input[i] == '\\' and i + 1 < input.len) {
@@ -2508,13 +2508,13 @@ pub const Parser = struct {
 
         var func_name: ?[]const u8 = null;
         var export_name: ?[]const u8 = null;
-        var params: std.ArrayList(wasm_core.types.ValueType) = .{};
+        var params: std.ArrayList(wasm_core.types.ValueType) = .empty;
         defer params.deinit(self.allocator);
-        var results: std.ArrayList(wasm_core.types.ValueType) = .{};
+        var results: std.ArrayList(wasm_core.types.ValueType) = .empty;
         defer results.deinit(self.allocator);
-        var locals: std.ArrayList(wasm_core.types.ValueType) = .{};
+        var locals: std.ArrayList(wasm_core.types.ValueType) = .empty;
         defer locals.deinit(self.allocator);
-        var instructions: std.ArrayList(wasm_core.types.Instruction) = .{};
+        var instructions: std.ArrayList(wasm_core.types.Instruction) = .empty;
         defer instructions.deinit(self.allocator);
 
         // Check for function name ($name)
@@ -2956,7 +2956,7 @@ pub const Parser = struct {
         }
 
         // Parse zero or more (param ...) clauses
-        var param_types = std.ArrayList(wasm_core.types.ValueType){};
+        var param_types: std.ArrayList(wasm_core.types.ValueType) = .empty;
         defer param_types.deinit(self.allocator);
 
         while (self.current_token == .left_paren) {
@@ -2991,7 +2991,7 @@ pub const Parser = struct {
         }
 
         // Parse zero or more (result ...) clauses
-        var result_types = std.ArrayList(wasm_core.types.ValueType){};
+        var result_types: std.ArrayList(wasm_core.types.ValueType) = .empty;
         defer result_types.deinit(self.allocator);
 
         while (self.current_token == .left_paren) {
@@ -3155,7 +3155,7 @@ pub const Parser = struct {
         {
             // Operands are inside this paren — parseInitExpression reads until ')'
             const sub_expr = try self.parseInitExpression();
-            var instrs = std.ArrayList(wasm_core.types.Instruction){};
+            var instrs: std.ArrayList(wasm_core.types.Instruction) = .empty;
             defer instrs.deinit(self.allocator);
             // Flatten sub-expression
             switch (sub_expr) {
@@ -3203,7 +3203,7 @@ pub const Parser = struct {
 
     /// Parse init expression for globals, data, and element offsets (greedy — consumes all expressions)
     fn parseInitExpression(self: *Parser) !wasm_core.types.InitExpression {
-        var instrs = std.ArrayList(wasm_core.types.Instruction){};
+        var instrs: std.ArrayList(wasm_core.types.Instruction) = .empty;
         defer instrs.deinit(self.allocator);
 
         // Parse instructions until we hit right paren or string
@@ -3356,7 +3356,7 @@ pub const Parser = struct {
 
     /// Fix block/loop/if end positions after parsing
     fn fixBlockEnds(self: *Parser, instructions: []wasm_core.types.Instruction) !void {
-        var nested_blocks = std.ArrayList(u32){};
+        var nested_blocks: std.ArrayList(u32) = .empty;
         defer nested_blocks.deinit(self.allocator);
 
         for (instructions, 0..) |*inst, i| {
@@ -3514,7 +3514,7 @@ pub const Parser = struct {
                 _ = try self.parseOptionalName();
                 const block_type = try self.parseBlockType();
                 // Parse catch clauses
-                var catches = std.ArrayList(wasm_core.Instruction.CatchClause){};
+                var catches: std.ArrayList(wasm_core.Instruction.CatchClause) = .empty;
                 while (self.current_token == .left_paren) {
                     // Save state to check for catch keyword
                     const saved_pos = self.lexer.pos;
@@ -3569,7 +3569,7 @@ pub const Parser = struct {
             .br_if => return .{ .br_if = try self.parseLabelIndex() },
             .br_table => {
                 // Parse br_table: (br_table label1 label2 ... default)
-                var label_idxs = std.ArrayList(u32){};
+                var label_idxs: std.ArrayList(u32) = .empty;
                 defer label_idxs.deinit(self.allocator);
 
                 // Parse all label indices (last one is the default)
@@ -3611,7 +3611,7 @@ pub const Parser = struct {
                         // It's (result ...), parse typed select
                         try self.advance(); // consume 'result'
 
-                        var types = std.ArrayList(wasm_core.types.ValueType){};
+                        var types: std.ArrayList(wasm_core.types.ValueType) = .empty;
                         defer types.deinit(self.allocator);
 
                         while (self.current_token != .right_paren and self.current_token != .eof) {
@@ -3636,7 +3636,7 @@ pub const Parser = struct {
             },
             .selectv => {
                 // Parse types for selectv
-                var types = std.ArrayList(wasm_core.types.ValueType){};
+                var types: std.ArrayList(wasm_core.types.ValueType) = .empty;
                 defer types.deinit(self.allocator);
 
                 while (self.current_token != .right_paren and self.current_token != .eof) {
@@ -5166,7 +5166,7 @@ pub const Parser = struct {
 
                 if (std.mem.eql(u8, format_type, "binary")) {
                     // Collect binary data
-                    var binary_data = std.ArrayList(u8){};
+                    var binary_data: std.ArrayList(u8) = .empty;
                     defer binary_data.deinit(self.allocator);
 
                     while (self.current_token == .string) {
@@ -5191,7 +5191,7 @@ pub const Parser = struct {
 
                 if (std.mem.eql(u8, format_type, "quote")) {
                     // Collect and decode quoted strings into WAT text
-                    var text_parts = std.ArrayList(u8){};
+                    var text_parts: std.ArrayList(u8) = .empty;
                     defer text_parts.deinit(self.allocator);
 
                     // Wrap in (module ...) since parseModule expects it
@@ -5304,7 +5304,7 @@ pub const Parser = struct {
         const action = try self.parseAction();
 
         // Parse expected results
-        var expected: std.ArrayList(spec_types.command.Result) = .{};
+        var expected: std.ArrayList(spec_types.command.Result) = .empty;
         defer expected.deinit(self.allocator);
 
         while (self.current_token != .right_paren and self.current_token != .eof) {
@@ -5505,7 +5505,7 @@ pub const Parser = struct {
 
     /// Convert escaped string to binary data
     fn parseBinaryString(allocator: std.mem.Allocator, str: []const u8) ![]u8 {
-        var result = std.ArrayList(u8){};
+        var result: std.ArrayList(u8) = .empty;
         var i: usize = 0;
         while (i < str.len) {
             if (str[i] == '\\' and i + 1 < str.len) {
@@ -5577,7 +5577,7 @@ pub const Parser = struct {
             if (std.mem.eql(u8, format_type, "quote")) {
                 // module quote format: collect string literals
                 try self.advance();
-                var text_parts = std.ArrayList(u8){};
+                var text_parts: std.ArrayList(u8) = .empty;
                 defer text_parts.deinit(self.allocator);
 
                 while (self.current_token == .string) {
@@ -5593,7 +5593,7 @@ pub const Parser = struct {
             } else if (std.mem.eql(u8, format_type, "binary")) {
                 // module binary format: collect and convert strings
                 try self.advance();
-                var binary_data = std.ArrayList(u8){};
+                var binary_data: std.ArrayList(u8) = .empty;
                 defer binary_data.deinit(self.allocator);
 
                 while (self.current_token == .string) {
@@ -5685,7 +5685,7 @@ pub const Parser = struct {
             if (std.mem.eql(u8, format_type, "quote")) {
                 // module quote format: collect string literals
                 try self.advance();
-                var text_parts = std.ArrayList(u8){};
+                var text_parts: std.ArrayList(u8) = .empty;
                 defer text_parts.deinit(self.allocator);
 
                 while (self.current_token == .string) {
@@ -5701,7 +5701,7 @@ pub const Parser = struct {
             } else if (std.mem.eql(u8, format_type, "binary")) {
                 // module binary format: collect and convert strings
                 try self.advance();
-                var binary_data = std.ArrayList(u8){};
+                var binary_data: std.ArrayList(u8) = .empty;
                 defer binary_data.deinit(self.allocator);
 
                 while (self.current_token == .string) {
@@ -5843,7 +5843,7 @@ pub const Parser = struct {
         try self.advance();
 
         // Parse arguments
-        var args: std.ArrayList(spec_types.command.Value) = .{};
+        var args: std.ArrayList(spec_types.command.Value) = .empty;
         defer args.deinit(self.allocator);
 
         while (self.current_token != .right_paren and self.current_token != .eof) {
@@ -6076,7 +6076,7 @@ pub const Parser = struct {
             return result;
         } else if (std.mem.eql(u8, type_name, "either")) {
             // Parse (either (result1) (result2) ...)
-            var alternatives: std.ArrayList(spec_types.command.Result) = .{};
+            var alternatives: std.ArrayList(spec_types.command.Result) = .empty;
             defer alternatives.deinit(self.allocator);
             while (self.current_token != .right_paren and self.current_token != .eof) {
                 const alt = try self.parseResult();
@@ -6153,7 +6153,7 @@ pub fn parseWastModule(allocator: std.mem.Allocator, input: []const u8) !wasm_co
 
 /// Parse a complete .wast script file
 pub fn parseWastScript(allocator: std.mem.Allocator, input: []const u8) ![]spec_types.command.Command {
-    var commands: std.ArrayList(spec_types.command.Command) = .{};
+    var commands: std.ArrayList(spec_types.command.Command) = .empty;
     errdefer {
         for (commands.items) |*cmd| {
             freeCommand(allocator, cmd);

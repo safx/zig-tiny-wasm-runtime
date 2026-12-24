@@ -3,37 +3,40 @@ const runtime = @import("wasm-runtime");
 
 const Value = runtime.types.Value;
 
-pub fn main() !void {
+pub fn main(init: std.process.Init) !void {
+    const io = init.io;
     var verbose: bool = false;
 
     var arena = std.heap.ArenaAllocator.init(std.heap.c_allocator);
     defer arena.deinit();
     const allocator = arena.allocator();
 
+    const argv = try init.minimal.args.toSlice(allocator);
+
     var wasm_files = std.array_list.Managed([]const u8).init(allocator);
     var func_name: ?[]const u8 = null;
     var wasm_args = std.array_list.Managed(Value).init(allocator);
 
     var pos: usize = 1;
-    while (pos < std.os.argv.len) : (pos += 1) {
-        const arg: []const u8 = std.mem.span(std.os.argv[pos]);
+    while (pos < argv.len) : (pos += 1) {
+        const arg: []const u8 = argv[pos];
         if (strcmp(arg, "-v")) {
             verbose = true;
         } else if (strcmp(arg, "-r")) {
             pos += 1;
-            func_name = std.mem.span(std.os.argv[pos]);
+            func_name = argv[pos];
         } else if (strcmp(arg, "-a")) {
             pos += 1;
-            const val = try parseValue(std.mem.span(std.os.argv[pos]));
+            const val = try parseValue(argv[pos]);
             try wasm_args.append(val);
         } else {
-            try wasm_files.append(std.mem.span(std.os.argv[pos]));
+            try wasm_files.append(argv[pos]);
         }
     }
 
     var engine = runtime.Engine.new(allocator, verbose);
     for (wasm_files.items) |file| {
-        const inst = try engine.loadModuleFromPath(file, file);
+        const inst = try engine.loadModuleFromPath(io, file, file);
         if (verbose) {
             for (inst.exports, 0..) |exp, i| {
                 std.debug.print("export[{}] = {s} ", .{ i, exp.name });
